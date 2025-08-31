@@ -1,0 +1,144 @@
+--[[
+    AutoBuy Menu (KRNL version)
+    Made by Cường
+]]
+
+local TweenService = game:GetService("TweenService")
+local UIS = game:GetService("UserInputService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+-- RemoteEvents
+local buySeedEvent = ReplicatedStorage:WaitForChild("BuySeedEvent")
+local buyGearEvent = ReplicatedStorage:WaitForChild("BuyGearEvent")
+
+local isOpen = false
+local autoBuyEnabled = {}
+local autoBuyDelay = 3
+
+-- tạo ScreenGui
+local gui = Instance.new("ScreenGui")
+gui.Name = "AutoBuyGUI"
+gui.ResetOnSpawn = false
+gui.Parent = game.Players.LocalPlayer:WaitForChild("PlayerGui")
+
+-- Toggle button
+local button = Instance.new("TextButton")
+button.Size = UDim2.new(0,150,0,40)
+button.Position = UDim2.new(0,20,0,200)
+button.Text = "Mở Menu"
+button.BackgroundColor3 = Color3.fromRGB(70,70,70)
+button.TextColor3 = Color3.new(1,1,1)
+button.Parent = gui
+
+-- Menu frame
+local menu = Instance.new("Frame")
+menu.Size = UDim2.new(0.3,0,1,0)
+menu.Position = UDim2.new(1.3,0,0,0)
+menu.BackgroundColor3 = Color3.fromRGB(40,40,40)
+menu.Visible = false
+menu.Parent = gui
+
+local overlay = Instance.new("TextButton")
+overlay.Size = UDim2.new(1,0,1,0)
+overlay.Position = UDim2.new(0,0,0,0)
+overlay.BackgroundColor3 = Color3.new(0,0,0)
+overlay.BackgroundTransparency = 1
+overlay.Visible = false
+overlay.Text = ""
+overlay.AutoButtonColor = false
+overlay.Parent = gui
+
+-- Tween setup
+local tweenOpenInfo = TweenInfo.new(0.45, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+local tweenCloseInfo = TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+
+local openPos = UDim2.new(0.7,0,0,0)
+local closePos = UDim2.new(1.3,0,0,0)
+
+-- SHOP LIST
+local seeds = {"Carrot","Tomato","Pumpkin","Corn","Sunflower"}
+local gears = {"Watering Can","Shovel","Hoe","Fertilizer","Scythe"}
+
+-- Function auto buy
+local function toggleAuto(item,event)
+    autoBuyEnabled[item] = not autoBuyEnabled[item]
+    if autoBuyEnabled[item] then
+        print("✅ AutoBuy "..item.." BẬT")
+        task.spawn(function()
+            while autoBuyEnabled[item] do
+                event:FireServer(item)
+                task.wait(autoBuyDelay)
+            end
+        end)
+    else
+        print("❌ AutoBuy "..item.." TẮT")
+    end
+end
+
+-- Tạo nút seed
+local yPos = 0.1
+for _,seed in ipairs(seeds) do
+    local btn = Instance.new("TextButton")
+    btn.Size = UDim2.new(0.8,0,0,30)
+    btn.Position = UDim2.new(0.1,0,yPos,0)
+    btn.Text = "AutoBuy "..seed
+    btn.TextColor3 = Color3.new(1,1,1)
+    btn.BackgroundColor3 = Color3.fromRGB(80,80,80)
+    btn.Parent = menu
+    btn.MouseButton1Click:Connect(function()
+        toggleAuto(seed, buySeedEvent)
+    end)
+    yPos = yPos + 0.08
+end
+
+-- Tạo nút gear
+for _,gear in ipairs(gears) do
+    local btn = Instance.new("TextButton")
+    btn.Size = UDim2.new(0.8,0,0,30)
+    btn.Position = UDim2.new(0.1,0,yPos,0)
+    btn.Text = "AutoBuy "..gear
+    btn.TextColor3 = Color3.new(1,1,1)
+    btn.BackgroundColor3 = Color3.fromRGB(100,60,60)
+    btn.Parent = menu
+    btn.MouseButton1Click:Connect(function()
+        toggleAuto(gear, buyGearEvent)
+    end)
+    yPos = yPos + 0.08
+end
+
+-- Open/Close menu
+local function openMenu()
+    if isOpen then return end
+    isOpen = true
+    menu.Visible = true
+    overlay.Visible = true
+    TweenService:Create(menu,tweenOpenInfo,{Position=openPos}):Play()
+    TweenService:Create(overlay,tweenCloseInfo,{BackgroundTransparency=0.4}):Play()
+    button.Text = "Đóng Menu"
+end
+
+local function closeMenu()
+    if not isOpen then return end
+    isOpen = false
+    local tweenMenu = TweenService:Create(menu,tweenCloseInfo,{Position=closePos})
+    local tweenOverlay = TweenService:Create(overlay,tweenCloseInfo,{BackgroundTransparency=1})
+    tweenMenu:Play()
+    tweenOverlay:Play()
+    tweenMenu.Completed:Wait()
+    menu.Visible = false
+    overlay.Visible = false
+    button.Text = "Mở Menu"
+end
+
+button.MouseButton1Click:Connect(function()
+    if isOpen then closeMenu() else openMenu() end
+end)
+
+overlay.MouseButton1Click:Connect(closeMenu)
+
+UIS.InputBegan:Connect(function(input,gp)
+    if gp then return end
+    if input.KeyCode == Enum.KeyCode.M then
+        if isOpen then closeMenu() else openMenu() end
+    end
+end)
